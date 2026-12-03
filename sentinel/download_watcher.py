@@ -16,13 +16,14 @@ import os
 import queue
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
+from sentinel.masquerade import find_masquerading
 from sentinel.motw import MarkOfTheWeb, read_motw
 from sentinel.process_monitor import sha256_file
 from sentinel.signature import SignatureStatus, check_signature
@@ -93,6 +94,7 @@ class DownloadReport:
     vt: VTResult | None
     vt_error: str | None = None
     motw: MarkOfTheWeb | None = None    # None = sem Mark of the Web
+    name_warnings: list[str] = field(default_factory=list)
 
 
 def analyze_file(path: str, vt_client: VirusTotalClient | None) -> DownloadReport:
@@ -117,6 +119,7 @@ def analyze_file(path: str, vt_client: VirusTotalClient | None) -> DownloadRepor
         vt=vt,
         vt_error=vt_error,
         motw=read_motw(path),
+        name_warnings=find_masquerading(path, is_exe),
     )
 
 
