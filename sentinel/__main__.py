@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from sentinel.download_watcher import DownloadReport, DownloadWatcher, default_downloads_dir
@@ -34,7 +35,9 @@ console = Console()
 
 
 def _print_download_report(r: DownloadReport) -> None:
-    name = os.path.basename(r.path)
+    # Nomes de arquivo não são confiáveis: sem escape(), o rich trataria
+    # colchetes como formatação e 'fatura[red].exe' viraria 'fatura.exe'
+    name = escape(os.path.basename(r.path))
     if r.vt and r.vt.found:
         verdict = r.vt.verdict
         detail = f"{r.vt.malicious}/{r.vt.total} engines"
@@ -43,7 +46,7 @@ def _print_download_report(r: DownloadReport) -> None:
         detail = "VirusTotal nunca viu esse arquivo"
     else:
         verdict = None
-        detail = r.vt_error or "sem consulta ao VirusTotal"
+        detail = escape(r.vt_error or "sem consulta ao VirusTotal")
 
     ts = time.strftime("%H:%M:%S")
     head = f"[dim]{ts}[/] [bold]{name}[/] ({r.size / 1024:.1f} KB)"
@@ -54,9 +57,15 @@ def _print_download_report(r: DownloadReport) -> None:
     if r.signature:
         style = SIGNATURE_STYLE[r.signature]
         console.print(f"    Executável · assinatura: [{style}]{r.signature.value}[/]")
+    if r.motw:
+        source = escape(r.motw.source or "site não informado")
+        console.print(f"    Origem: {source} ({r.motw.zone_name})")
+    elif r.is_executable:
+        # Pode ser só uma cópia local, mas também evasão (T1553.005)
+        console.print("    [yellow]Executável sem Mark of the Web: origem desconhecida (T1553.005)[/]")
     console.print(f"    {detail}")
     if r.vt and r.vt.threat_label:
-        console.print(f"    Classificação: [red]{r.vt.threat_label}[/]")
+        console.print(f"    Classificação: [red]{escape(r.vt.threat_label)}[/]")
     if r.vt and r.vt.found and verdict != "LIMPO":
         console.print(f"    {r.vt.url}")
 
@@ -77,11 +86,11 @@ def cmd_watch(args: argparse.Namespace) -> None:
     watcher = DownloadWatcher(
         folder,
         on_report=_print_download_report,
-        on_skip=lambda p, why: console.print(f"[dim]Ignorado {os.path.basename(p)}: {why}[/]"),
+        on_skip=lambda p, why: console.print(f"[dim]Ignorado {escape(os.path.basename(p))}: {escape(why)}[/]"),
         use_vt=use_vt,
     )
     watcher.start()
-    console.print(f"Monitorando [bold]{folder}[/] — Ctrl+C para sair\n")
+    console.print(f"Monitorando [bold]{escape(str(folder))}[/] — Ctrl+C para sair\n")
     try:
         while True:
             time.sleep(1)
@@ -113,11 +122,11 @@ def cmd_processes(args: argparse.Namespace) -> None:
         sig_style = SIGNATURE_STYLE[p.signature]
         table.add_row(
             str(p.pid),
-            p.name,
+            escape(p.name),
             p.username or "-",
             f"[{sig_style}]{p.signature.value}[/]",
             sha,
-            p.exe or "-",
+            escape(p.exe or "-"),
             style="bold red" if p.suspicious else None,
         )
 
@@ -138,7 +147,7 @@ def cmd_vt(args: argparse.Namespace) -> None:
         sha256 = sha256_file(target)
         if sha256 is None:
             sys.exit(f"Não consegui ler o arquivo: {target}")
-        console.print(f"Arquivo: {target}\nSHA-256: {sha256}")
+        console.print(f"Arquivo: {escape(target)}\nSHA-256: {sha256}")
     else:
         sha256 = target
 
@@ -158,9 +167,9 @@ def cmd_vt(args: argparse.Namespace) -> None:
     if r.suspicious:
         console.print(f"Suspeito para {r.suspicious} engines")
     if r.name:
-        console.print(f"Nome conhecido: {r.name}")
+        console.print(f"Nome conhecido: {escape(r.name)}")
     if r.threat_label:
-        console.print(f"Classificação: [red]{r.threat_label}[/]")
+        console.print(f"Classificação: [red]{escape(r.threat_label)}[/]")
     console.print(f"Relatório: {r.url}")
     if r.from_cache:
         console.print("[dim](resultado do cache local)[/]")
