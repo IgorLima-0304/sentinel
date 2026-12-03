@@ -23,6 +23,7 @@ from typing import Callable
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
+from sentinel.motw import MarkOfTheWeb, read_motw
 from sentinel.process_monitor import sha256_file
 from sentinel.signature import SignatureStatus, check_signature
 from sentinel.virustotal import VirusTotalClient, VirusTotalError, VTResult
@@ -91,6 +92,7 @@ class DownloadReport:
     signature: SignatureStatus | None   # None = não é executável
     vt: VTResult | None
     vt_error: str | None = None
+    motw: MarkOfTheWeb | None = None    # None = sem Mark of the Web
 
 
 def analyze_file(path: str, vt_client: VirusTotalClient | None) -> DownloadReport:
@@ -114,6 +116,7 @@ def analyze_file(path: str, vt_client: VirusTotalClient | None) -> DownloadRepor
         signature=signature,
         vt=vt,
         vt_error=vt_error,
+        motw=read_motw(path),
     )
 
 

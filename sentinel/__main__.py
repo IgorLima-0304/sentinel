@@ -57,6 +57,12 @@ def _print_download_report(r: DownloadReport) -> None:
     if r.signature:
         style = SIGNATURE_STYLE[r.signature]
         console.print(f"    Executável · assinatura: [{style}]{r.signature.value}[/]")
+    if r.motw:
+        source = escape(r.motw.source or "site não informado")
+        console.print(f"    Origem: {source} ({r.motw.zone_name})")
+    elif r.is_executable:
+        # Pode ser só uma cópia local, mas também evasão (T1553.005)
+        console.print("    [yellow]Executável sem Mark of the Web: origem desconhecida (T1553.005)[/]")
     console.print(f"    {detail}")
     if r.vt and r.vt.threat_label:
         console.print(f"    Classificação: [red]{escape(r.vt.threat_label)}[/]")
