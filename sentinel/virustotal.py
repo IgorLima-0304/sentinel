@@ -28,6 +28,10 @@ MIN_INTERVAL_S = 15.0           # 4 req/min => 1 a cada 15s
 CACHE_TTL_S = 24 * 60 * 60      # resultados valem por 24h
 REQUEST_TIMEOUT_S = 15
 
+# Com ~70 engines, 1 ou 2 detecções costumam ser falso positivo (heurística
+# agressiva de algum antivírus pequeno). A partir de 3 tratamos como malicioso.
+MALICIOUS_THRESHOLD = 3
+
 
 class VirusTotalError(Exception):
     """Erro ao falar com o VirusTotal (chave inválida, limite, rede...)."""
@@ -52,6 +56,17 @@ class VTResult:
     @property
     def url(self) -> str:
         return GUI_URL.format(self.sha256)
+
+    @property
+    def verdict(self) -> str:
+        """MALICIOSO, SUSPEITO, LIMPO ou DESCONHECIDO."""
+        if not self.found:
+            return "DESCONHECIDO"
+        if self.malicious >= MALICIOUS_THRESHOLD:
+            return "MALICIOSO"
+        if self.malicious or self.suspicious:
+            return "SUSPEITO"
+        return "LIMPO"
 
 
 def _default_cache_path() -> Path:
