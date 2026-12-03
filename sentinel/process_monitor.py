@@ -57,10 +57,8 @@ def is_suspicious_path(exe: str, dirs: list[str]) -> bool:
     return False
 
 
-@lru_cache(maxsize=None)
 def sha256_file(path: str) -> str | None:
-    """Hash SHA-256 do arquivo. Cacheado: vários processos (ex.: svchost)
-    compartilham o mesmo executável."""
+    """Hash SHA-256 do arquivo, ou None se não der para ler."""
     h = hashlib.sha256()
     try:
         with open(path, "rb") as f:
@@ -69,6 +67,11 @@ def sha256_file(path: str) -> str | None:
     except OSError:
         return None
     return h.hexdigest()
+
+
+# Cacheados por path: vários processos (ex.: svchost) compartilham o mesmo
+# executável, e ele não muda enquanto o processo está rodando.
+_cached_sha256 = lru_cache(maxsize=None)(sha256_file)
 
 
 @lru_cache(maxsize=None)
@@ -87,7 +90,7 @@ def collect_processes() -> list[ProcessInfo]:
         exe = info["exe"] or None
 
         if exe:
-            sha256 = sha256_file(exe)
+            sha256 = _cached_sha256(exe)
             signature = _cached_signature(exe)
             suspicious = is_suspicious_path(exe, dirs)
         else:
